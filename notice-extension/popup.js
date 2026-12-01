@@ -12,7 +12,7 @@ function formatDate(text) {
   return `${mm}.${dd} ${hh}:${mi}`;
 }
 
-// 다음 자동 수집 시각 (12시간 알람)
+// 다음 자동 수집 시각 (자동 수집 간격 알람)
 async function showNextCollect() {
   const box = document.querySelector("#next-collect");
   const a = await chrome.alarms.get("collect");
@@ -334,6 +334,15 @@ function showRunState(st) {
 
 // 페이지 수 설정: 확장 저장소에 기억 (기본 5)
 (async () => {
+  // 자동 수집 간격: 고르면 저장하고, background.js 가 알람을 새 간격으로 다시 맞춤
+  const hoursSel = document.querySelector("#collect-hours");
+  const { collectHours } = await chrome.storage.local.get("collectHours");
+  hoursSel.value = String(collectHours || 12); // 처음 기본값 12시간
+  hoursSel.addEventListener("change", async () => {
+    await chrome.storage.local.set({ collectHours: Number(hoursSel.value) });
+    setTimeout(showNextCollect, 500); // 알람이 다시 맞춰진 뒤 다음 수집 시각 다시 표시
+  });
+
   const sel = document.querySelector("#first-pages");
   const { firstPages } = await chrome.storage.local.get("firstPages");
   sel.value = String(firstPages || 3); // 처음 기본값 3페이지

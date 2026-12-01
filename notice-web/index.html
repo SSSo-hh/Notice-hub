@@ -64,8 +64,12 @@
           <h1 id="folder-title">불러오는 중...</h1>
           <p id="folder-sub" class="sub"></p>
         </div>
-        <!-- 폴더 화면: 같은 제목 공지 모아 보기 (누르면 중복 정리 화면, 다시 누르면 공지 목록) -->
-        <button id="dup-btn" class="btn btn-ghost dup-btn">중복 정리 <span id="dup-btn-count" class="count"></span></button>
+        <div class="head-tools">
+          <!-- 공지 직접 추가: 제목과 주소를 적어 이 폴더의 새로운 공지로 넣음 -->
+          <button id="add-notice-btn" class="btn btn-ghost head-btn">+ 공지 추가</button>
+          <!-- 폴더 화면: 같은 제목 공지 모아 보기 (누르면 중복 정리 화면, 다시 누르면 공지 목록) -->
+          <button id="dup-btn" class="btn btn-ghost dup-btn head-btn">중복 정리 <span id="dup-btn-count" class="count"></span></button>
+        </div>
         <!-- 스크랩 화면에서만 보이는 폴더 고르기 (전체 / 폴더별) -->
         <label id="scrap-filter" class="folder-select hidden">
           <span>폴더</span>
@@ -162,6 +166,21 @@
 
   <!-- 화면을 그리는 코드 (Supabase 설정을 먼저 불러온 뒤 실행) -->
   <!-- Supabase 라이브러리 (인터넷에서 불러옴) 와 접속 설정 -->
+  <!-- 공지 직접 추가 창 (+ 공지 추가 버튼을 누르면 보임) -->
+  <div id="add-notice-modal" class="modal hidden">
+    <form id="add-notice-form" class="modal-box">
+      <h2>공지 직접 추가</h2>
+      <p class="sub" id="add-notice-folder"></p>
+      <label class="modal-field"><span>제목</span><input id="add-notice-title" type="text" required maxlength="200"></label>
+      <label class="modal-field"><span>주소</span><input id="add-notice-link" type="text" required placeholder="https://..."></label>
+      <label class="modal-field"><span>출처 (선택)</span><input id="add-notice-site" type="text" maxlength="40" placeholder="직접 추가"></label>
+      <p id="add-notice-error" class="modal-error hidden"></p>
+      <div class="modal-actions">
+        <button type="button" id="add-notice-cancel" class="btn btn-ghost">취소</button>
+        <button type="submit" class="btn btn-primary">추가</button>
+      </div>
+    </form>
+  </div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="demo.js"></script> <!-- 로그인하지 않았을 때 쓰는 체험용 예시 데이터 -->
   <script src="supabase-config.js"></script>

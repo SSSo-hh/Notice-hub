@@ -702,6 +702,64 @@ document.querySelector("#dup-keep-one").addEventListener("click", async () => {
   render();
 });
 
+// ---------- 공지 직접 추가 ----------
+// "+ 공지 추가" 버튼: 지금 폴더에 제목과 주소를 적어 새로운 공지로 넣습니다. (수집하지 않는 사이트의 공지를 따로 모아 둘 때)
+const addModal = document.querySelector("#add-notice-modal");
+function showAddError(text) {
+  const box = document.querySelector("#add-notice-error");
+  box.textContent = text;
+  box.classList.toggle("hidden", !text);
+}
+document.querySelector("#add-notice-btn").addEventListener("click", () => {
+  const folder = folders.find((f) => f.id === currentFolderId);
+  if (!folder) return;
+  document.querySelector("#add-notice-folder").textContent = `"${folder.name}" 폴더의 새로운 공지로 추가합니다.`;
+  document.querySelector("#add-notice-form").reset();
+  showAddError("");
+  addModal.classList.remove("hidden");
+  document.querySelector("#add-notice-title").focus();
+});
+document.querySelector("#add-notice-cancel").addEventListener("click", () => addModal.classList.add("hidden"));
+// 창 바깥(어두운 부분)을 누르면 닫기
+addModal.addEventListener("click", (event) => {
+  if (event.target === addModal) addModal.classList.add("hidden");
+});
+document.querySelector("#add-notice-form").addEventListener("submit", async (event) => {
+  event.preventDefault(); // 폼 기본 동작(페이지 새로고침) 막기
+  const title = document.querySelector("#add-notice-title").value.trim();
+  let link = document.querySelector("#add-notice-link").value.trim();
+  const siteName = document.querySelector("#add-notice-site").value.trim() || "직접 추가";
+  if (!title) return showAddError("제목을 입력하세요.");
+  if (!/^https?:\/\//i.test(link)) link = "https://" + link; // 주소 앞 https:// 를 빠뜨렸으면 붙여 줌
+  try {
+    link = new URL(link).href; // 주소 모양이 맞는지 확인
+  } catch (e) {
+    return showAddError("주소 모양이 올바르지 않습니다.");
+  }
+  if (notices.some((n) => n.link === link)) return showAddError("같은 주소의 공지가 이미 있습니다.");
+
+  const { data, error } = await db
+    .from("notices")
+    .insert({
+      title,
+      link,
+      folder_id: currentFolderId,
+      site_name: siteName,
+      read: false,
+      collected_at: new Date().toISOString(),
+    })
+    .select()
+    .single();
+  if (error) {
+    // 23505: 같은 주소가 이미 있음 (다른 폴더에 있거나 화면에 아직 안 불러온 경우)
+    return showAddError(error.code === "23505" ? "같은 주소의 공지가 이미 있습니다." : "저장하지 못했습니다: " + error.message);
+  }
+  notices.push(data);
+  addModal.classList.add("hidden");
+  viewMode = "folder"; // 중복 정리 화면에 있었으면 공지 목록으로
+  render();
+});
+
 // 중복 정리 버튼: 폴더 공지 화면 <-> 중복 정리 화면
 document.querySelector("#dup-btn").addEventListener("click", () => {
   viewMode = viewMode === "dup" ? "folder" : "dup";

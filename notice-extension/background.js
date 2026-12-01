@@ -152,23 +152,38 @@ async function runTracked(kind, job) {
   return res;
 }
 
-// ---------- ⑪ 12시간마다 자동 수집 ----------
+// ---------- ⑪ 자동 수집 (간격은 팝업에서 선택, 기본 12시간) ----------
 // chrome.alarms: 정해진 시간마다 서비스 워커를 깨워 주는 알람입니다. (크롬이 켜져 있어야 울림)
-const COLLECT_EVERY_MIN = 12 * 60;
-
-// 알람이 없으면 만듭니다. (설치, 새로고침, 크롬 시작 때 확인)
-async function ensureAlarm() {
-  const a = await chrome.alarms.get("collect");
-  if (!a) chrome.alarms.create("collect", { periodInMinutes: COLLECT_EVERY_MIN, delayInMinutes: COLLECT_EVERY_MIN });
+// 팝업 "자동 수집 간격"에서 고른 시간은 chrome.storage.local 의 collectHours 에 저장됩니다.
+async function collectEveryMin() {
+  const { collectHours } = await chrome.storage.local.get("collectHours");
+  return (Number(collectHours) || 12) * 60;
 }
 
-// 마지막 수집에서 12시간이 지났으면 수집합니다.
+// 알람이 없거나 간격이 바뀌었으면 새로 만듭니다. (설치, 새로고침, 크롬 시작, 간격 변경 때 확인)
+async function ensureAlarm() {
+  const every = await collectEveryMin();
+  const a = await chrome.alarms.get("collect");
+  if (!a || a.periodInMinutes !== every) {
+    await chrome.alarms.clear("collect");
+    chrome.alarms.create("collect", { periodInMinutes: every, delayInMinutes: every });
+  }
+}
+
+// 팝업에서 간격을 바꾸면 알람을 새 간격으로 다시 맞춤
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.collectHours) ensureAlarm();
+});
+
+// 마지막 수집에서 정한 간격이 지났으면 수집합니다.
+// (알람이 몇 분 일찍 울려도 건너뛰지 않도록 5분 여유)
 async function collectIfDue() {
   if (!(await currentSession())) { console.log("[자동 수집] 로그인 안 됨, 건너뜀"); return; }
+  const every = await collectEveryMin();
   const { data } = await db.from("collector").select("last_collect").limit(1);
   const last = data && data[0] && data[0].last_collect ? new Date(data[0].last_collect).getTime() : 0;
-  if (Date.now() - last < COLLECT_EVERY_MIN * 60000) {
-    console.log("[자동 수집] 마지막 수집 후 12시간이 지나지 않아 건너뜀");
+  if (Date.now() - last < (every - 5) * 60000) {
+    console.log(`[자동 수집] 마지막 수집 후 ${every / 60}시간이 지나지 않아 건너뜀`);
     return;
   }
   console.log("[자동 수집] 시작");
@@ -176,11 +191,11 @@ async function collectIfDue() {
 }
 
 chrome.alarms.onAlarm.addListener((alarm) => {
-  // collect: 12시간 알람 / startup: 크롬을 켠 뒤 1분 (인터넷 연결이 잡힐 시간)
+  // collect: 자동 수집 간격 알람 / startup: 크롬을 켠 뒤 1분 (인터넷 연결이 잡힐 시간)
   if (alarm.name === "collect" || alarm.name === "startup") collectIfDue();
 });
 
-// 크롬을 켤 때: 1분 뒤에 12시간이 지났는지 확인
+// 크롬을 켤 때: 1분 뒤에 수집 간격이 지났는지 확인
 chrome.runtime.onStartup.addListener(() => {
   ensureAlarm();
   chrome.alarms.create("startup", { delayInMinutes: 1 });
