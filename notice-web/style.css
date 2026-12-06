@@ -220,6 +220,8 @@ body.sidebar-hidden .sidebar { display: none; }
 }
 .panel-new { flex: 3; }  /* 새로운 공지 : 확인한 공지 = 3 : 2 */
 .panel-read { flex: 2; }
+.panel-scrap { flex: 3; } /* 스크랩 : 완료 = 3 : 2 (새로운 공지 : 확인한 공지와 같음) */
+.panel-scrap-done { flex: 2; }
 
 /* 패널 제목 줄 (작게) */
 .panel-head {
@@ -330,8 +332,8 @@ body.scrap-mode .panel-read,
 body.scrap-mode .sites { display: none; }
 body.scrap-mode .layout { grid-template-columns: 220px 1fr; }
 body.scrap-mode.sidebar-hidden .layout { grid-template-columns: 1fr; }
-/* 스크랩 칸의 제목은 읽었어도 검은색, 완료 칸은 기본 회색 */
-.scrap-active .notice-title { color: var(--text); }
+/* 스크랩 칸의 제목은 읽었어도 검은색 굵게, 완료 칸은 기본 회색 */
+.scrap-active .notice-title { color: var(--text); font-weight: 600; } /* 안 읽은 공지와 같은 굵기 */
 .scrap-active .notice-title:hover { color: var(--accent); }
 
 /* ---------- 중복 정리 ---------- */
@@ -622,6 +624,8 @@ body.is-dragging { user-select: none; cursor: grabbing; } /* 끄는 동안 글�
   .panel { flex: none; }
   .panel-new .notice-list { max-height: 55vh; }
   .panel-read .notice-list { max-height: 36vh; }
+  .panel-scrap .notice-list { max-height: 55vh; }
+  .panel-scrap-done .notice-list { max-height: 36vh; }
   /* 휴대폰은 폭이 좁아 사이트 이름과 날짜를 제목 아래로 */
   .notice-body { flex-direction: column; align-items: stretch; gap: 1px; }
   .toast { left: 16px; right: 16px; bottom: 16px; transform: none; max-width: none; }
