@@ -384,8 +384,9 @@ async function removeScraps(ids) {
 function renderScrapNav() {
   document.querySelector("#scrap-nav").classList.toggle("active", viewMode === "scrap");
   const countBadge = document.querySelector("#scrap-nav-count");
-  countBadge.textContent = scraps.length;
-  countBadge.classList.toggle("hidden", scraps.length === 0);
+  const activeCount = scraps.filter((scrap) => !scrap.done_at).length; // 완료로 옮긴 것은 빼고 셈
+  countBadge.textContent = activeCount;
+  countBadge.classList.toggle("hidden", activeCount === 0);
 }
 
 // 스크랩 화면: 폴더 고르기(전체 / 폴더별)와 스크랩 목록
@@ -406,21 +407,34 @@ function renderScrap() {
   }
   select.value = String(scrapFolderFilter);
 
-  const items = scraps
-    .filter((scrap) => scrapFolderFilter === "all" || scrap.folder_id === scrapFolderFilter)
-    .sort((a, b) => b.created_at.localeCompare(a.created_at)); // 최근 스크랩 순서
+  const inFolder = scraps.filter((scrap) => scrapFolderFilter === "all" || scrap.folder_id === scrapFolderFilter);
+  // 위 칸: 완료하지 않은 스크랩 (최근 스크랩 순서)
+  const activeItems = inFolder
+    .filter((scrap) => !scrap.done_at)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  // 아래 칸: 완료한 스크랩 (가장 나중에 완료한 것이 위로)
+  const doneItems = inFolder
+    .filter((scrap) => scrap.done_at)
+    .sort((a, b) => b.done_at.localeCompare(a.done_at));
 
   document.querySelector("#folder-title").textContent = "스크랩";
   document.querySelector("#folder-sub").textContent = scrapReady
     ? "별(☆)을 눌러 모아 둔 공지입니다. 공지 목록에서 지워도 스크랩은 남습니다."
     : "스크랩 표가 아직 없습니다. Supabase SQL Editor 에서 supabase-scrap.sql 을 실행해 주세요.";
-  document.querySelector("#scrap-count").textContent = items.length;
+  document.querySelector("#scrap-count").textContent = activeItems.length;
+  document.querySelector("#scrap-done-count").textContent = doneItems.length;
   document.querySelector("#scrap-all").checked = false;
+  document.querySelector("#scrap-done-all").checked = false;
 
-  const list = document.querySelector("#scrap-list");
+  renderScrapList(document.querySelector("#scrap-list"), activeItems, "스크랩한 공지가 없습니다.");
+  renderScrapList(document.querySelector("#scrap-done-list"), doneItems, "완료한 스크랩이 없습니다.");
+}
+
+// 스크랩 목록 한 칸 그리기 (위 스크랩 칸, 아래 완료 칸 공용)
+function renderScrapList(list, items, emptyText) {
   list.innerHTML = "";
   if (items.length === 0) {
-    list.innerHTML = `<li class="empty">스크랩한 공지가 없습니다.</li>`;
+    list.innerHTML = `<li class="empty">${emptyText}</li>`;
     return;
   }
 
@@ -447,7 +461,7 @@ function renderScrap() {
     if (scrapFolderFilter === "all" && folder) folderTag.textContent = folder.name;
     else folderTag.remove();
 
-    // 제목 클릭: 원문을 새 탭으로 열고, 아직 안 읽은 공지면 읽음 처리
+    // 제목 클릭: 원문을 새 탭으로 열고, 아직 안 읽은 공지면 읽음 처리 (스크랩/완료 칸은 그대로)
     li.querySelector(".notice-title").addEventListener("click", async (event) => {
       event.preventDefault();
       window.open(scrap.link, "_blank", "noopener");
@@ -459,6 +473,25 @@ function renderScrap() {
     li.querySelector(".scrap-btn").addEventListener("click", () => removeScraps([scrap.id]));
     list.appendChild(li);
   });
+}
+
+// 스크랩 여러 개를 완료(done=true) 또는 완료 취소(false)로 저장합니다.
+// 완료한 시각(done_at)을 저장하고, 값이 있으면 아래 완료 칸에 나옵니다.
+async function setScrapDone(ids, done) {
+  const doneAt = done ? new Date().toISOString() : null;
+  const { error } = await db.from("scraps").update({ done_at: doneAt }).in("id", ids);
+  if (error) {
+    if (String(error.message).includes("done_at")) {
+      alert("완료 칸을 쓰려면 Supabase SQL Editor 에서 supabase-scrap-done.sql 을 먼저 실행해 주세요.");
+    } else {
+      showSaveError(error);
+    }
+    return false;
+  }
+  scraps.forEach((scrap) => {
+    if (ids.includes(scrap.id)) scrap.done_at = doneAt;
+  });
+  return true;
 }
 
 // 가운데: 새로운 공지와 확인한 공지
@@ -523,6 +556,7 @@ function render() {
   document.body.classList.toggle("scrap-mode", viewMode === "scrap");
   document.querySelector("#scrap-filter").classList.toggle("hidden", viewMode !== "scrap");
   document.querySelector("#panel-scrap").classList.toggle("hidden", viewMode !== "scrap");
+  document.querySelector("#panel-scrap-done").classList.toggle("hidden", viewMode !== "scrap");
   if (viewMode === "scrap") {
     document.querySelector("#storage-alert").classList.add("hidden");
     renderScrap();
@@ -779,16 +813,40 @@ document.querySelector("#scrap-folder").addEventListener("change", (event) => {
   render();
 });
 
-// 스크랩 전체 선택과 선택한 스크랩 해제
-document.querySelector("#scrap-all").addEventListener("change", (event) => {
-  document.querySelectorAll("#scrap-list .notice-check").forEach((box) => {
-    box.checked = event.target.checked;
-  });
+// 스크랩 칸(위)과 완료 칸(아래)의 전체 선택, 스크랩 해제
+[["#scrap-all", "#scrap-delete", "#scrap-list"], ["#scrap-done-all", "#scrap-done-delete", "#scrap-done-list"]].forEach(
+  ([allId, deleteId, listId]) => {
+    document.querySelector(allId).addEventListener("change", (event) => {
+      document.querySelectorAll(`${listId} .notice-check`).forEach((box) => {
+        box.checked = event.target.checked;
+      });
+    });
+    document.querySelector(deleteId).addEventListener("click", () => {
+      const ids = checkedScrapIds(listId);
+      if (ids.length === 0) return;
+      removeScraps(ids);
+    });
+  }
+);
+
+// 체크한 스크랩의 id 목록
+function checkedScrapIds(listId) {
+  const checked = document.querySelectorAll(`${listId} .notice-check:checked`);
+  return Array.from(checked).map((box) => Number(box.dataset.id));
+}
+
+// 완료: 체크한 스크랩을 아래 완료 칸으로 옮깁니다. (이 버튼을 눌렀을 때만 옮겨짐)
+document.querySelector("#scrap-done").addEventListener("click", async () => {
+  const ids = checkedScrapIds("#scrap-list");
+  if (ids.length === 0) return;
+  if (await setScrapDone(ids, true)) render();
 });
-document.querySelector("#scrap-delete").addEventListener("click", () => {
-  const checked = document.querySelectorAll("#scrap-list .notice-check:checked");
-  if (checked.length === 0) return;
-  removeScraps(Array.from(checked).map((box) => Number(box.dataset.id)));
+
+// 완료 취소: 완료 칸에서 체크한 스크랩을 위 스크랩 칸으로 되돌립니다.
+document.querySelector("#scrap-undone").addEventListener("click", async () => {
+  const ids = checkedScrapIds("#scrap-done-list");
+  if (ids.length === 0) return;
+  if (await setScrapDone(ids, false)) render();
 });
 
 // 체크한 공지의 id 목록 (section 은 "new" 또는 "read")

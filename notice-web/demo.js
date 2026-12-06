@@ -76,9 +76,10 @@ function demoSeed() {
       title, link: s.board_url + "#demo-" + (i + 1), collected_at: hoursAgo(h), read };
   });
 
-  const scraps = [notices[1], notices[21]].map((n, i) => ({
+  // 마지막 하나는 완료 칸에 들어가 있는 예시
+  const scraps = [notices[1], notices[21], notices[5]].map((n, i) => ({
     id: i + 1, folder_id: n.folder_id, site_name: n.site_name, title: n.title, link: n.link,
-    created_at: hoursAgo(1 + i),
+    created_at: hoursAgo(1 + i), done_at: i === 2 ? hoursAgo(0.5) : null,
   }));
 
   return { folders, sites, notices, scraps, collector: [{ id: 1, last_collect: hoursAgo(1) }] };

@@ -330,6 +330,9 @@ body.scrap-mode .panel-read,
 body.scrap-mode .sites { display: none; }
 body.scrap-mode .layout { grid-template-columns: 220px 1fr; }
 body.scrap-mode.sidebar-hidden .layout { grid-template-columns: 1fr; }
+/* 스크랩 칸의 제목은 읽었어도 검은색, 완료 칸은 기본 회색 */
+.scrap-active .notice-title { color: var(--text); }
+.scrap-active .notice-title:hover { color: var(--accent); }
 
 /* ---------- 중복 정리 ---------- */
 .head-tools { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }

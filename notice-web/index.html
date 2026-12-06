@@ -83,10 +83,24 @@
           <h2>스크랩 <span id="scrap-count" class="count"></span></h2>
           <div class="panel-tools">
             <label class="check-all"><input type="checkbox" id="scrap-all"> 전체 선택</label>
+            <button id="scrap-done" class="btn btn-ghost">완료</button>
             <button id="scrap-delete" class="btn btn-ghost btn-danger">스크랩 해제</button>
           </div>
         </div>
-        <ul id="scrap-list" class="notice-list"></ul>
+        <ul id="scrap-list" class="notice-list scrap-active"></ul>
+      </section>
+
+      <!-- 완료한 스크랩 (체크하고 "완료"를 누른 스크랩만 이 칸으로 옮겨짐, 제목은 회색) -->
+      <section id="panel-scrap-done" class="panel panel-scrap-done hidden">
+        <div class="panel-head">
+          <h2>완료 <span id="scrap-done-count" class="count"></span></h2>
+          <div class="panel-tools">
+            <label class="check-all"><input type="checkbox" id="scrap-done-all"> 전체 선택</label>
+            <button id="scrap-undone" class="btn btn-ghost">완료 취소</button>
+            <button id="scrap-done-delete" class="btn btn-ghost btn-danger">스크랩 해제</button>
+          </div>
+        </div>
+        <ul id="scrap-done-list" class="notice-list"></ul>
       </section>
 
       <!-- 중복 정리 (폴더 안에서 제목이 같은 공지 묶음, 중복 정리 화면에서만 보임) -->
