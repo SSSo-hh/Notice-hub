@@ -71,10 +71,14 @@
           <button id="dup-btn" class="btn btn-ghost dup-btn head-btn">중복 정리 <span id="dup-btn-count" class="count"></span></button>
         </div>
         <!-- 스크랩 화면에서만 보이는 폴더 고르기 (전체 / 폴더별) -->
-        <label id="scrap-filter" class="folder-select hidden">
-          <span>폴더</span>
-          <select id="scrap-folder"></select>
-        </label>
+        <div id="scrap-filter" class="scrap-filter hidden">
+          <!-- 체크하면 D-day 가 가까운 순서, 끄면 스크랩한 순서 -->
+          <label class="check-all dday-sort"><input type="checkbox" id="scrap-dday-sort"> D-day 순</label>
+          <label class="folder-select">
+            <span>폴더</span>
+            <select id="scrap-folder"></select>
+          </label>
+        </div>
       </div>
 
       <!-- 스크랩 목록 (스크랩 화면에서만 보임) -->

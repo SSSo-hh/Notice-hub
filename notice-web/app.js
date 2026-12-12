@@ -16,6 +16,9 @@ const openDupGroups = new Set(); // 중복 정리 화면에서 펼쳐 둔 묶음
 const searchText = { new: "", read: "" }; // 새로운 공지, 확인한 공지 칸의 제목 검색어
 // 스크랩 화면에서 고른 폴더: "all"(전체) 또는 폴더 id
 let scrapFolderFilter = "all";
+// 스크랩 화면 "D-day 순" 체크 (이 브라우저에 기억)
+let scrapDdaySort = false;
+try { scrapDdaySort = localStorage.getItem("scrapDdaySort") === "1"; } catch (e) {}
 
 // 저장 용량: used_mb 는 DB에서 조회한 실제 사용량, limit_mb 는 Supabase 무료 요금제 DB 한도(500MB)
 // 요금제를 바꾸거나 한도가 바뀌면 limit_mb 숫자만 고치면 됩니다.
@@ -412,10 +415,13 @@ function renderScrap() {
   const activeItems = inFolder
     .filter((scrap) => !scrap.done_at)
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  if (scrapDdaySort) sortByDday(activeItems);
   // 아래 칸: 완료한 스크랩 (가장 나중에 완료한 것이 위로)
   const doneItems = inFolder
     .filter((scrap) => scrap.done_at)
     .sort((a, b) => b.done_at.localeCompare(a.done_at));
+  if (scrapDdaySort) sortByDday(doneItems);
+  document.querySelector("#scrap-dday-sort").checked = scrapDdaySort;
 
   document.querySelector("#folder-title").textContent = "스크랩";
   document.querySelector("#folder-sub").textContent = scrapReady
@@ -443,6 +449,7 @@ function renderScrapList(list, items, emptyText) {
     li.className = "notice";
     li.innerHTML = `
       <input type="checkbox" class="notice-check" data-id="${scrap.id}">
+      <label class="dday" title="마감일 정하기"><span class="dday-text"></span><input type="date"></label>
       <div class="notice-body">
         <a class="notice-title scrap-title" href="${scrap.link}"></a>
         <div class="notice-meta">
@@ -470,9 +477,75 @@ function renderScrapList(list, items, emptyText) {
       if (await setRead([notice.id], true)) render();
     });
 
+    setupDday(li.querySelector(".dday"), scrap);
     li.querySelector(".scrap-btn").addEventListener("click", () => removeScraps([scrap.id]));
     list.appendChild(li);
   });
+}
+
+// ---------- D-day ----------
+// 오늘부터 마감일(YYYY-MM-DD)까지 남은 날 수. 오늘이면 0, 지났으면 음수
+function daysLeft(dueDate) {
+  const [y, m, d] = dueDate.split("-").map(Number);
+  const today = new Date();
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((new Date(y, m - 1, d) - start) / 86400000);
+}
+
+// D-day 가까운 순서로 정렬 (지난 것이 맨 위, 날짜 없는 것은 맨 아래에 원래 순서대로)
+function sortByDday(items) {
+  const order = new Map(items.map((item, i) => [item.id, i]));
+  items.sort((a, b) => {
+    if (a.due_date && b.due_date) return a.due_date.localeCompare(b.due_date) || order.get(a.id) - order.get(b.id);
+    if (a.due_date) return -1;
+    if (b.due_date) return 1;
+    return order.get(a.id) - order.get(b.id);
+  });
+}
+
+// 공지 왼쪽 D-day 타원: 글자와 색을 정하고, 누르면 달력으로 마감일을 고름 (달력에서 지우면 D-?)
+function setupDday(label, scrap) {
+  const text = label.querySelector(".dday-text");
+  const input = label.querySelector("input");
+  label.className = "dday";
+  if (!scrap.due_date) {
+    text.textContent = "D-?";
+    label.classList.add("none");
+  } else {
+    const left = daysLeft(scrap.due_date);
+    text.textContent = left > 0 ? `D-${left}` : left === 0 ? "D-Day" : `D+${-left}`;
+    label.classList.add(left <= 1 ? "red" : left <= 3 ? "orange" : "green");
+    label.title = `마감일 ${scrap.due_date.replaceAll("-", ".")} (눌러서 바꾸기)`;
+  }
+  input.value = scrap.due_date || "";
+  // PC 크롬은 입력칸을 눌러도 달력이 바로 안 열리는 경우가 있어 직접 엽니다.
+  input.addEventListener("click", (event) => {
+    if (input.showPicker) {
+      event.preventDefault();
+      try { input.showPicker(); } catch (e) {}
+    }
+  });
+  input.addEventListener("change", async () => {
+    const value = input.value || null;
+    if (value === (scrap.due_date || null)) return;
+    if (await setScrapDue(scrap.id, value)) render();
+  });
+}
+
+// 스크랩 한 개의 마감일 저장 (null 이면 지움)
+async function setScrapDue(id, dueDate) {
+  const { error } = await db.from("scraps").update({ due_date: dueDate }).eq("id", id);
+  if (error) {
+    if (String(error.message).includes("due_date")) {
+      alert("D-day 를 쓰려면 Supabase SQL Editor 에서 supabase-scrap-dday.sql 을 먼저 실행해 주세요.");
+    } else {
+      showSaveError(error);
+    }
+    return false;
+  }
+  const scrap = scraps.find((s) => s.id === id);
+  if (scrap) scrap.due_date = dueDate;
+  return true;
 }
 
 // 스크랩 여러 개를 완료(done=true) 또는 완료 취소(false)로 저장합니다.
@@ -810,6 +883,13 @@ document.querySelector("#scrap-nav").addEventListener("click", () => {
 document.querySelector("#scrap-folder").addEventListener("change", (event) => {
   const value = event.target.value;
   scrapFolderFilter = value === "all" ? "all" : Number(value);
+  render();
+});
+
+// D-day 순 체크: 켜면 마감일 가까운 순서, 끄면 원래 순서
+document.querySelector("#scrap-dday-sort").addEventListener("change", (event) => {
+  scrapDdaySort = event.target.checked;
+  try { localStorage.setItem("scrapDdaySort", scrapDdaySort ? "1" : "0"); } catch (e) {}
   render();
 });
 

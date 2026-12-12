@@ -332,6 +332,31 @@ body.scrap-mode .panel-read,
 body.scrap-mode .sites { display: none; }
 body.scrap-mode .layout { grid-template-columns: 220px 1fr; }
 body.scrap-mode.sidebar-hidden .layout { grid-template-columns: 1fr; }
+/* 스크랩 화면 오른쪽 위: D-day 순 체크와 폴더 고르기 */
+.scrap-filter { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+.dday-sort { font-size: 13px; margin: 0; }
+
+/* D-day 타원: 체크박스 오른쪽, 누르면 달력 */
+.dday {
+  position: relative; flex-shrink: 0;
+  min-width: 56px; height: 22px; padding: 0 10px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 11px;
+  font-size: 12px; font-weight: 700; color: #fff;
+  cursor: pointer; user-select: none;
+}
+.dday.none { background: var(--gray-soft); color: var(--text-sub); font-weight: 600; }
+.dday.red { background: #e5484d; }
+.dday.orange { background: #f5a524; }
+.dday.green { background: #30a46c; }
+.dday:hover { filter: brightness(0.95); }
+/* 달력 입력칸은 타원 위에 투명하게 겹쳐 둠 (휴대폰에서 눌러도 달력이 열리도록) */
+.dday input {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; border: 0; padding: 0; cursor: pointer;
+}
+.dday input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+
 /* 스크랩 칸의 제목은 읽었어도 검은색 굵게, 완료 칸은 기본 회색 */
 .scrap-active .notice-title { color: var(--text); font-weight: 600; } /* 안 읽은 공지와 같은 굵기 */
 .scrap-active .notice-title:hover { color: var(--accent); }
@@ -628,6 +653,8 @@ body.is-dragging { user-select: none; cursor: grabbing; } /* 끄는 동안 글�
   .panel-scrap-done .notice-list { max-height: 36vh; }
   /* 휴대폰은 폭이 좁아 사이트 이름과 날짜를 제목 아래로 */
   .notice-body { flex-direction: column; align-items: stretch; gap: 1px; }
+  .notice-meta > span { white-space: nowrap; } /* 사이트 이름, 날짜가 중간에서 끊기지 않게 */
+  .dday { min-width: 46px; padding: 0 8px; }
   .toast { left: 16px; right: 16px; bottom: 16px; transform: none; max-width: none; }
   .panel-head { flex-wrap: wrap; gap: 6px; }
 

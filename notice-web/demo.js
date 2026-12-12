@@ -77,9 +77,16 @@ function demoSeed() {
   });
 
   // 마지막 하나는 완료 칸에 들어가 있는 예시
-  const scraps = [notices[1], notices[21], notices[5]].map((n, i) => ({
+  // 마감일(D-day) 예시: 오늘에서 며칠 뒤 날짜 (null 은 아직 안 정함)
+  const dayAfter = (n) => {
+    const d = new Date(); d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  // 마지막 하나는 완료 칸에 들어가 있는 예시
+  const scraps = [[notices[1], 6], [notices[21], null], [notices[9], 1], [notices[14], 3], [notices[5], null]].map(([n, due], i, all) => ({
     id: i + 1, folder_id: n.folder_id, site_name: n.site_name, title: n.title, link: n.link,
-    created_at: hoursAgo(1 + i), done_at: i === 2 ? hoursAgo(0.5) : null,
+    created_at: hoursAgo(1 + i), done_at: i === all.length - 1 ? hoursAgo(0.5) : null,
+    due_date: due === null ? null : dayAfter(due),
   }));
 
   return { folders, sites, notices, scraps, collector: [{ id: 1, last_collect: hoursAgo(1) }] };
